@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff7f4">
+  <title>Para mi capitana hermosa</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: #fff7f4;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    main {
+      width: min(100vw, 66.67svh, 560px);
+      aspect-ratio: 9 / 11;
+      max-height: 100svh;
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 46%, #fff0eb 0, #fff7f4 67%);
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .replay {
+      position: absolute;
+      left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      border: 1px solid #e8c7c5;
+      border-radius: 999px;
+      padding: 10px 17px;
+      color: #8d3e53;
+      background: rgba(255,255,255,.78);
+      font: 14px Georgia, serif;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .replay:active { transform: translateX(-50%) scale(.97); }
+  </style>
+</head>
+<body>
+  <main aria-label="Ramo animado de rosas rojas">
+    <canvas id="bouquet" role="img" aria-label="Rosas rojas abriendose y formando un ramo"></canvas>
+    <button class="replay" id="replay" type="button">Volver a ver</button>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.getElementById('bouquet');
+      const ctx = canvas.getContext('2d');
+      const W = 900, H = 1100;
+      const flowers = [
+        [365, 300, 34], [450, 275, 38], [535, 300, 34],
+        [320, 370, 34], [405, 365, 38], [495, 365, 38], [580, 370, 34],
+        [285, 445, 35], [365, 440, 38], [450, 435, 42],
+        [535, 440, 38], [615, 445, 35],
+        [320, 520, 34], [405, 515, 38], [495, 515, 38], [580, 520, 34],
+        [365, 580, 32], [450, 575, 36], [535, 580, 32]
+      ];
+      const greens = ['#426b45', '#527c4c', '#668d55', '#78975b'];
+      const reds = ['#861329', '#a81532', '#bf1d3c', '#d32949', '#e3445b'];
+      let started = performance.now();
+
+      function resize() {
+        const box = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(box.width * dpr);
+        canvas.height = Math.round(box.height * dpr);
+        ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+
+      const clamp = n => Math.max(0, Math.min(1, n));
+      const ease = n => { n = clamp(n); return n * n * (3 - 2 * n); };
+
+      function leaf(x, y, angle, grow, size) {
+        if (grow <= 0) return;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(grow, grow);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(size * .18, -size * .52, size * .82, -size * .38, size, 0);
+        ctx.bezierCurveTo(size * .68, size * .38, size * .2, size * .32, 0, 0);
+        ctx.fillStyle = greens[Math.floor((x + y) % greens.length)]; ctx.fill();
+        ctx.strokeStyle = '#365e3e'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(size * .46, 0, size, 0);
+        ctx.strokeStyle = '#b6c88e'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.restore();
+      }
+
+      function stem(x, y, progress, index) {
+        const baseX = 450, baseY = 900;
+        const tipX = baseX + (x - baseX) * progress;
+        const tipY = baseY + (y + 22 - baseY) * progress;
+        ctx.beginPath(); ctx.moveTo(baseX, baseY);
+        ctx.bezierCurveTo(baseX + (tipX-baseX)*.18, baseY-130,
+                          tipX + (baseX-tipX)*.12, tipY+170, tipX, tipY);
+        ctx.strokeStyle = greens[index % greens.length]; ctx.lineWidth = 7;
+        ctx.lineCap = 'round'; ctx.stroke();
+      }
+
+      function rose(x, y, radius, open, index) {
+        if (open <= .01) return;
+        const size = radius * (.17 + .83 * open);
+        ctx.save(); ctx.translate(x, y);
+        // Rosy outer petals, followed by smaller curled layers.
+        const layers = [[12, 1, .52], [9, .69, .39], [7, .40, .28]];
+        layers.forEach(([count, distance, width], layer) => {
+          for (let p = 0; p < count; p++) {
+            const a = Math.PI * 2 * p / count + index * .31 + layer * .22;
+            const d = size * distance * .34;
+            ctx.save(); ctx.translate(Math.cos(a) * d, Math.sin(a) * d);
+            ctx.rotate(a + Math.PI / 2);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, size * width * .53, size * (layer === 0 ? .43 : .35), 0, 0, Math.PI * 2);
+            ctx.fillStyle = reds[(p + layer + index) % reds.length];
+            ctx.fill(); ctx.strokeStyle = '#861329'; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.restore();
+          }
+        });
+        const center = size * .2;
+        ctx.beginPath(); ctx.arc(0, 0, center, 0, Math.PI * 2);
+        ctx.fillStyle = '#741126'; ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, center * .66, -.4, 4.7);
+        ctx.strokeStyle = '#f17883'; ctx.lineWidth = Math.max(1, size * .045); ctx.stroke();
+        ctx.restore();
+      }
+
+      function wrapper(progress) {
+        if (progress <= 0) return;
+        const top = 690 + (1-progress) * 100;
+        ctx.beginPath(); ctx.moveTo(300, top); ctx.lineTo(600, top);
+        ctx.lineTo(520, 955); ctx.quadraticCurveTo(450, 980, 380, 955); ctx.closePath();
+        ctx.fillStyle = '#edcdbd'; ctx.fill(); ctx.strokeStyle = '#d4ad9e'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(300, top); ctx.lineTo(450, top+48); ctx.lineTo(380, 955); ctx.closePath();
+        ctx.fillStyle = '#f8e5da'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(600, top); ctx.lineTo(450, top+48); ctx.lineTo(520, 955); ctx.closePath();
+        ctx.fillStyle = '#e6c3b3'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(450, top+48); ctx.lineTo(450, 930);
+        ctx.strokeStyle = '#d4ad9e'; ctx.lineWidth = 2; ctx.stroke();
+      }
+
+      function bow(progress) {
+        if (progress <= 0) return;
+        const y = 865, r = 42 * progress;
+        ctx.beginPath(); ctx.ellipse(450-r*.9, y, r*.9, r*.52, -.25, 0, Math.PI*2);
+        ctx.fillStyle = '#d7798d'; ctx.fill(); ctx.strokeStyle = '#a84c63'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(450+r*.9, y, r*.9, r*.52, .25, 0, Math.PI*2);
+        ctx.fillStyle = '#e695a3'; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(450, y, r*.3, 0, Math.PI*2);
+        ctx.fillStyle = '#bf526c'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(442, y+16); ctx.lineTo(415, y+67*progress); ctx.lineTo(449, y+52*progress);
+        ctx.lineTo(458, y+16); ctx.closePath(); ctx.fillStyle = '#d7798d'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(458, y+16); ctx.lineTo(485, y+67*progress); ctx.lineTo(451, y+52*progress);
+        ctx.closePath(); ctx.fillStyle = '#e695a3'; ctx.fill();
+      }
+
+      function draw(now) {
+        const t = ((now - started) / 1000) % 14;
+        ctx.clearRect(0, 0, W, H);
+        // Soft halo and a few tiny decorative points.
+        const halo = ctx.createRadialGradient(450, 490, 90, 450, 490, 390);
+        halo.addColorStop(0, 'rgba(255,232,227,.72)'); halo.addColorStop(1, 'rgba(255,247,244,0)');
+        ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#8d3e53';
+        ctx.font = 'italic 40px Georgia, serif';
+        ctx.fillText('Para mi capitana hermosa', 450, 100);
+        [[180,235],[705,260],[205,650],[690,665],[740,455],[155,455]].forEach(([x,y],i) => {
+          ctx.beginPath(); ctx.arc(x,y, i%2 ? 4 : 3, 0, Math.PI*2);
+          ctx.fillStyle = '#e5b4b4'; ctx.fill();
+        });
+
+        const stems = ease(t / 4.8);
+        flowers.forEach(([x,y],i) => stem(x,y, ease((t-i*.025)/4.8), i));
+        flowers.forEach(([x,y],i) => {
+          const leafProgress = ease((t-1.1-i*.025)/3.3);
+          const side = i % 2 ? 1 : -1;
+          leaf(450+(x-450)*.48, 900+(y-900)*.48, side*.65, leafProgress, 62);
+        });
+        wrapper(ease((t-8.7)/1.4));
+        flowers.forEach(([x,y,r],i) => rose(x,y,r,ease((t-1.7-i*.12)/2.7),i));
+        bow(ease((t-9.7)/1.1));
+
+        if (t > 10.7) {
+          ctx.fillStyle = '#a45268'; ctx.font = 'italic 29px Georgia, serif';
+          ctx.fillText('Con mucho carino, para ti', 450, 1035);
+        }
+        requestAnimationFrame(draw);
+      }
+
+      document.getElementById('replay').addEventListener('click', () => { started = performance.now(); });
+      resize(); requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>
